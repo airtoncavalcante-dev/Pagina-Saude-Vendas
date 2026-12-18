@@ -115,7 +115,91 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 <p>Material informativo sobre organização de rotina. Não vende medicamento, não indica dose e não substitui acompanhamento médico. Resultados individuais variam.</p>
 </footer>
 <div class="sticky"><div class="p">R$19,90<small>no Pix • garantia de 7 dias</small></div><a href="https://pay.kiwify.com.br/vDX5z2C">EU QUERO</a></div>
-<!-- CONTADOR: o trecho contador-pagina.js entra aqui com o ENDPOINT real do InfinityFree.
-     Botões apontam direto para a Kiwify; o contador só observa em segundo plano. -->
+<script>
+/* Contador não-bloqueante do Guia da Lourdes (InfinityFree).
+   O botão de comprar continua apontando direto para a Kiwify:
+   este código nunca segura, atrasa nem redireciona o clique. */
+(function () {
+  'use strict';
+  var ENDPOINT = 'https://contador-guia.freepage.cc/registrar.php';
+
+  var sessao = '';
+  try {
+    sessao = sessionStorage.getItem('gl_sessao') || '';
+    if (!sessao) {
+      sessao = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      sessionStorage.setItem('gl_sessao', sessao);
+    }
+  } catch (e) { /* sem sessionStorage, segue sem sessão */ }
+
+  var params = new URLSearchParams(location.search);
+  var ua = navigator.userAgent || '';
+  var dispositivo = /iPad|Tablet/i.test(ua) ? 'tablet'
+    : (/Mobi|Android|iPhone/i.test(ua) ? 'celular' : 'computador');
+  // Teste nosso: abrir a página com ?teste=1 marca os eventos como teste.
+  var teste = params.get('teste') === '1';
+
+  function enviar(evento) {
+    try {
+      var corpo = JSON.stringify({
+        evento: evento,
+        sessao: sessao,
+        dispositivo: dispositivo,
+        utm_source: params.get('utm_source') || '',
+        utm_medium: params.get('utm_medium') || '',
+        utm_campaign: params.get('utm_campaign') || '',
+        utm_content: params.get('utm_content') || '',
+        pagina: location.pathname,
+        teste: teste
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(ENDPOINT, new Blob([corpo], { type: 'text/plain' }));
+      } else {
+        fetch(ENDPOINT, { method: 'POST', body: corpo, keepalive: true, mode: 'no-cors' }).catch(function () {});
+      }
+    } catch (e) { /* contador nunca pode quebrar a página */ }
+  }
+
+  enviar('visita');
+
+  // Clique em comprar: só observa, nunca interfere.
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (a && a.href.indexOf('pay.kiwify.com.br/vDX5z2C') !== -1) {
+      enviar('clique_comprar');
+    }
+  }, { passive: true, capture: true });
+
+  // Marcos de rolagem, uma vez por visita.
+  var marcos = [25, 50, 75, 90];
+  var enviados = {};
+  function checarScroll() {
+    var altura = document.documentElement.scrollHeight - innerHeight;
+    if (altura <= 0) return;
+    var pct = (scrollY / altura) * 100;
+    marcos.forEach(function (m) {
+      if (pct >= m && !enviados[m]) { enviados[m] = true; enviar('scroll_' + m); }
+    });
+  }
+  addEventListener('scroll', checarScroll, { passive: true });
+  checarScroll();
+
+  // Viu o bloco de preço/oferta e viu o fim da página, se existirem.
+  if ('IntersectionObserver' in window) {
+    var preco = document.querySelector('[data-contador-preco], #oferta');
+    if (preco) {
+      new IntersectionObserver(function (es, obs) {
+        if (es[0].isIntersecting) { enviar('viu_preco'); obs.disconnect(); }
+      }, { threshold: 0.3 }).observe(preco);
+    }
+    var fim = document.querySelector('[data-contador-fim], footer');
+    if (fim) {
+      new IntersectionObserver(function (es, obs) {
+        if (es[0].isIntersecting) { enviar('viu_fim'); obs.disconnect(); }
+      }, { threshold: 0.3 }).observe(fim);
+    }
+  }
+})();
+</script>
 </body>
 </html>
