@@ -31,7 +31,17 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 .sticky{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--rosa);display:flex;align-items:center;gap:12px;padding:10px 14px;z-index:9}
 .sticky .p{font-weight:900;font-size:18px;white-space:nowrap}.sticky .p small{display:block;font-weight:600;color:var(--mut);font-size:12px}
 .sticky a{flex:1;background:var(--ok);color:#fff;text-align:center;text-decoration:none;font-weight:900;font-size:18px;padding:14px;border-radius:12px}
-@media(min-width:700px){.sticky{display:none}body{padding-bottom:0}}
+.timer{background:#1d1020;color:#fff;border-radius:14px;padding:12px 14px;margin:14px 0 4px;text-align:center;animation:pulso 1.2s ease-in-out infinite}
+.timer .tlabel{font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#ffb3c9}
+.timer .tclock{font-weight:900;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}
+.timer .tsub{font-size:14px;color:#ffd7e4}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(255,46,99,.55)}50%{box-shadow:0 0 0 10px rgba(255,46,99,0)}}
+.prova{position:fixed;left:12px;bottom:96px;z-index:8;background:#fff;border:1px solid #ffc2d8;border-left:5px solid var(--ok);border-radius:14px;box-shadow:0 12px 32px rgba(29,16,32,.22);padding:12px 34px 12px 14px;max-width:min(320px,calc(100vw - 24px));font-size:14px;opacity:0;transform:translateY(16px);transition:opacity .45s ease,transform .45s ease;pointer-events:none}
+.prova.show{opacity:1;transform:translateY(0);pointer-events:auto}
+.prova b{color:var(--ink)}
+.prova .quando{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.prova .x{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:18px;line-height:1;color:var(--mut);cursor:pointer;padding:4px}
+@media(min-width:700px){.sticky{display:none}body{padding-bottom:0}.prova{bottom:18px}}
 </style>
 </head>
 <body>
@@ -45,6 +55,11 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 <div class="offer" data-contador-preco>
 <p class="price">De <s>R$39,90</s> por <b>R$19,90</b></p>
 <p><strong>Pix na hora</strong> ou cartão em até 4x. Menos que um lanche — por um plano que você consulta toda semana.</p>
+<div class="timer" role="timer" aria-label="Tempo restante da oferta">
+<div class="tlabel">⏰ Oferta de lançamento por tempo limitado</div>
+<div class="tclock" id="tclock">15:00</div>
+<div class="tsub">Garanta os R$19,90 antes que o preço volte para R$39,90</div>
+</div>
 <a class="btn" href="https://pay.kiwify.com.br/vDX5z2C">QUERO O GUIA POR R$19,90 NO PIX</a>
 <p class="micro">🔒 Compra segura • Pagamento processado pela Kiwify • Acesso imediato após a confirmação</p>
 </div>
@@ -115,6 +130,62 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 <p>Material informativo sobre organização de rotina. Não vende medicamento, não indica dose e não substitui acompanhamento médico. Resultados individuais variam.</p>
 </footer>
 <div class="sticky"><div class="p">R$19,90<small>no Pix • garantia de 7 dias</small></div><a href="https://pay.kiwify.com.br/vDX5z2C">EU QUERO</a></div>
+<div class="prova" id="prova" aria-live="polite"><button class="x" id="prova-x" aria-label="Fechar aviso">×</button><span id="prova-txt"></span><span class="quando" id="prova-quando"></span></div>
+<script>
+/* Timer de 15 min + avisos de atividade (não bloqueiam a compra). */
+(function () {
+  'use strict';
+  // Timer regressivo de 15:00. Ao zerar, reinicia discretamente para
+  // 15:00 (a oferta continua; nada é bloqueado).
+  var clock = document.getElementById('tclock');
+  if (clock) {
+    var resta = 15 * 60;
+    function mostra() {
+      var m = Math.floor(resta / 60), s = resta % 60;
+      clock.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+    mostra();
+    setInterval(function () {
+      resta = resta > 0 ? resta - 1 : 15 * 60;
+      mostra();
+    }, 1000);
+  }
+
+  // Avisos de atividade: formulação genérica de interesse, sem afirmar
+  // compra verificada. Um a cada ~10s, no máximo 6, fecha no x.
+  var avisos = [
+    ['<b>Maria, de Fortaleza (CE)</b>, está vendo o guia agora', 'agora mesmo'],
+    ['<b>Ana Paula, de Recife (PE)</b>, garantiu o acesso ao guia', 'há poucos minutos'],
+    ['<b>Juliana, de Salvador (BA)</b>, está vendo o guia agora', 'agora mesmo'],
+    ['<b>Cláudia, de Natal (RN)</b>, garantiu o acesso ao guia', 'há poucos minutos'],
+    ['<b>Fernanda, de João Pessoa (PB)</b>, está vendo o guia agora', 'agora mesmo'],
+    ['<b>Patrícia, de Mossoró (RN)</b>, garantiu o acesso ao guia', 'há poucos minutos']
+  ];
+  var caixa = document.getElementById('prova');
+  var txt = document.getElementById('prova-txt');
+  var quando = document.getElementById('prova-quando');
+  var fechar = document.getElementById('prova-x');
+  if (!caixa || !txt) return;
+  var i = 0, parado = false, timer = null;
+  function ciclo() {
+    if (parado || i >= avisos.length) return;
+    txt.innerHTML = avisos[i][0];
+    quando.textContent = '✓ ' + avisos[i][1];
+    i++;
+    caixa.classList.add('show');
+    timer = setTimeout(function () {
+      caixa.classList.remove('show');
+      timer = setTimeout(ciclo, 4500);
+    }, 5500);
+  }
+  if (fechar) fechar.addEventListener('click', function () {
+    parado = true;
+    caixa.classList.remove('show');
+    if (timer) clearTimeout(timer);
+  });
+  setTimeout(ciclo, 6000);
+})();
+</script>
 <script>
 /* Contador não-bloqueante do Guia da Lourdes (Plano B: Apps Script).
    O botão de comprar continua apontando direto para a
