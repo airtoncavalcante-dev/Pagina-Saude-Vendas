@@ -31,7 +31,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 .sticky{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--rosa);display:flex;align-items:center;gap:12px;padding:10px 14px;z-index:9}
 .sticky .p{font-weight:900;font-size:18px;white-space:nowrap}.sticky .p small{display:block;font-weight:600;color:var(--mut);font-size:12px}
 .sticky a{flex:1;background:var(--ok);color:#fff;text-align:center;text-decoration:none;font-weight:900;font-size:18px;padding:14px;border-radius:12px}
-.timer{background:#1d1020;color:#fff;border-radius:14px;padding:12px 14px;margin:14px 0 4px;text-align:center;animation:pulso 1.2s ease-in-out infinite}
+.timer{background:#1d1020;color:#fff;border-radius:14px;padding:10px 14px;margin:12px 0 2px;text-align:center;animation:pulso 1.2s ease-in-out infinite}
 .timer .tlabel{font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#ffb3c9}
 .timer .tclock{font-weight:900;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}
 .timer .tsub{font-size:14px;color:#ffd7e4}
@@ -47,6 +47,11 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 <body>
 <div class="bar">OFERTA DE LANÇAMENTO: de R$39,90 por R$19,90 — Pix na hora</div>
 <main class="wrap">
+<div class="timer" role="timer" aria-label="Tempo restante da oferta">
+<div class="tlabel">⏰ Oferta de lançamento por tempo limitado</div>
+<div class="tclock" id="tclock">15:00</div>
+<div class="tsub">Garanta os R$19,90 antes que o preço volte para R$39,90</div>
+</div>
 <p class="brand">Guia da Lourdes</p>
 <h1>Você já usa a caneta. Agora pare de adivinhar o resto.</h1>
 <p class="sub">O <strong>Guia Definitivo das Canetas Emagrecedoras</strong> organiza o que a bula não organiza: <strong>o que comer, como lidar com o enjoo, como montar a semana e como não travar</strong> — em linguagem direta, para quem já tem acompanhamento médico.</p>
@@ -55,11 +60,6 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 <div class="offer" data-contador-preco>
 <p class="price">De <s>R$39,90</s> por <b>R$19,90</b></p>
 <p><strong>Pix na hora</strong> ou cartão em até 4x. Menos que um lanche — por um plano que você consulta toda semana.</p>
-<div class="timer" role="timer" aria-label="Tempo restante da oferta">
-<div class="tlabel">⏰ Oferta de lançamento por tempo limitado</div>
-<div class="tclock" id="tclock">15:00</div>
-<div class="tsub">Garanta os R$19,90 antes que o preço volte para R$39,90</div>
-</div>
 <a class="btn" href="https://pay.kiwify.com.br/vDX5z2C">QUERO O GUIA POR R$19,90 NO PIX</a>
 <p class="micro">🔒 Compra segura • Pagamento processado pela Kiwify • Acesso imediato após a confirmação</p>
 </div>
