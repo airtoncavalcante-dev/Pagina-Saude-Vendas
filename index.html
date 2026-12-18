@@ -116,22 +116,16 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 </footer>
 <div class="sticky"><div class="p">R$19,90<small>no Pix • garantia de 7 dias</small></div><a href="https://pay.kiwify.com.br/vDX5z2C">EU QUERO</a></div>
 <script>
-/* Contador não-bloqueante do Guia da Lourdes (InfinityFree).
-   O botão de comprar continua apontando direto para a Kiwify:
-   este código nunca segura, atrasa nem redireciona o clique.
-
-   Correção 18/12/2026: o sendBeacon direto da página (cross-site) era
-   barrado pelo desafio JavaScript do InfinityFree, porque o cookie
-   anti-bot não acompanha POST de outro domínio. Agora os eventos vão
-   por postMessage para um iframe oculto no domínio do contador, que
-   já passou pelo desafio e grava via fetch same-origin. Se o iframe
-   não ficar pronto em 10s, cai para o sendBeacon antigo (melhor
-   esforço) — em nenhum caminho a página ou o checkout esperam. */
+/* Contador não-bloqueante do Guia da Lourdes (Plano B: Apps Script).
+   O botão de comprar continua apontando direto para a
+   Kiwify: este código nunca segura, atrasa nem redireciona o clique.
+   Envio "dispara e esquece" (sendBeacon / fetch keepalive, no-cors):
+   se o endpoint cair, só aquela contagem se perde.
+ */
 (function () {
   'use strict';
-  var ORIGEM_CONTADOR = 'https://contador-guia.freepage.cc';
-  var ENDPOINT = ORIGEM_CONTADOR + '/registrar.php';
-  var PONTE = ORIGEM_CONTADOR + '/aquecer.html';
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbwZYuGl_J3b93VVAsiRfk4ONKo6468X8tGlMuiUyaax2o7zzLJq0Yv8Efplq1gNzaralw/exec';
+  var TOKEN = 'e4972458186118dc48a0ddfe';
 
   var sessao = '';
   try {
@@ -149,90 +143,31 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
   // Teste nosso: abrir a página com ?teste=1 marca os eventos como teste.
   var teste = params.get('teste') === '1';
 
-  function payload(evento) {
-    return {
-      evento: evento,
-      sessao: sessao,
-      dispositivo: dispositivo,
-      utm_source: params.get('utm_source') || '',
-      utm_medium: params.get('utm_medium') || '',
-      utm_campaign: params.get('utm_campaign') || '',
-      utm_content: params.get('utm_content') || '',
-      pagina: location.pathname,
-      teste: teste
-    };
-  }
-
-  var fila = [];
-  var pontePronta = false;
-  var ponteDesistiu = false;
-  var iframe = null;
-
-  function beacon(p) {
-    try {
-      var corpo = JSON.stringify(p);
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(ENDPOINT, new Blob([corpo], { type: 'text/plain' }));
-      } else {
-        fetch(ENDPOINT, { method: 'POST', body: corpo, keepalive: true, mode: 'no-cors' }).catch(function () {});
-      }
-    } catch (e) { /* contador nunca pode quebrar a página */ }
-  }
-
-  function despachar(p) {
-    try {
-      iframe.contentWindow.postMessage({ tipo: 'gl-evento', payload: p }, ORIGEM_CONTADOR);
-    } catch (e) { beacon(p); }
-  }
-
   function enviar(evento) {
     try {
-      var p = payload(evento);
-      if (pontePronta) { despachar(p); return; }
-      if (ponteDesistiu) { beacon(p); return; }
-      if (fila.length < 50) fila.push(p);
+      var corpo = JSON.stringify({
+        token: TOKEN,
+        evento: evento,
+        sessao: sessao,
+        dispositivo: dispositivo,
+        utm_source: params.get('utm_source') || '',
+        utm_medium: params.get('utm_medium') || '',
+        utm_campaign: params.get('utm_campaign') || '',
+        utm_content: params.get('utm_content') || '',
+        pagina: location.pathname,
+        teste: teste
+      });
+      // text/plain evita preflight de CORS; a resposta não é lida.
+      if (navigator.sendBeacon &&
+          navigator.sendBeacon(ENDPOINT, new Blob([corpo], { type: 'text/plain' }))) {
+        return;
+      }
+      fetch(ENDPOINT, {
+        method: 'POST', body: corpo, keepalive: true, mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' }
+      }).catch(function () {});
     } catch (e) { /* contador nunca pode quebrar a página */ }
   }
-
-  // Ponte: iframe oculto no domínio do contador. Carregar essa página
-  // resolve o desafio JavaScript e grava o cookie anti-bot; quando ela
-  // avisa que está pronta, a fila de eventos é despachada.
-  try {
-    addEventListener('message', function (ev) {
-      if (ev.origin !== ORIGEM_CONTADOR) return;
-      if (!ev.data || ev.data.tipo !== 'gl-contador-pronto') return;
-      if (pontePronta) return;
-      pontePronta = true;
-      ponteDesistiu = false;
-      var pendentes = fila; fila = [];
-      pendentes.forEach(despachar);
-    });
-
-    iframe = document.createElement('iframe');
-    iframe.src = PONTE;
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.setAttribute('tabindex', '-1');
-    iframe.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
-    (document.body || document.documentElement).appendChild(iframe);
-
-    // Ping periódico até a ponte responder (o primeiro carregamento
-    // pode ser só a página do desafio, que redireciona sozinha).
-    var pings = 0;
-    var timerPing = setInterval(function () {
-      pings++;
-      if (pontePronta || pings > 5) { clearInterval(timerPing); return; }
-      try { iframe.contentWindow.postMessage({ tipo: 'gl-ping' }, ORIGEM_CONTADOR); } catch (e) {}
-    }, 2000);
-
-    // Timeout de segurança: se a ponte não ficar pronta, envia a fila
-    // pelo caminho antigo e segue. Nunca segura navegação nem clique.
-    setTimeout(function () {
-      if (pontePronta) return;
-      ponteDesistiu = true;
-      var pendentes = fila; fila = [];
-      pendentes.forEach(beacon);
-    }, 10000);
-  } catch (e) { ponteDesistiu = true; }
 
   enviar('visita');
 
