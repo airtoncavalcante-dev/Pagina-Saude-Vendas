@@ -346,33 +346,46 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 })();
 </script>
 <script>
-/* Vídeo: autoplay sem som (o navegador permite e a legenda está queimada).
-   Ao tocar no botão, volta ao início com som para não perder a explicação. */
+/* Vídeo: autoplay sem som enquanto está na tela (legenda queimada).
+   Ao tocar para ouvir, volta ao início com som e NÃO repete no fim.
+   Se a visitante rolar e o vídeo sair da tela, pausa — com ou sem som —
+   para não atrapalhar a leitura; ao voltar, continua de onde parou. */
 (function () {
   'use strict';
   var video = document.getElementById('video-guia');
   var botao = document.getElementById('video-som');
   if (!video || !botao) return;
-  function tocarSemSom() {
-    if (video.muted) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-  }
+  var pausadoPelaRolagem = false;
+  function tocar() { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
-      if (es[0].isIntersecting) tocarSemSom();
-      else if (video.muted) video.pause();
+      if (es[0].isIntersecting) {
+        if (video.muted && !video.ended) tocar();
+        else if (pausadoPelaRolagem && !video.ended) { pausadoPelaRolagem = false; tocar(); }
+      } else if (!video.paused) {
+        pausadoPelaRolagem = true;
+        video.pause();
+      }
     }, { threshold: 0.35 }).observe(video);
-  } else {
-    tocarSemSom();
+  } else if (video.muted) {
+    tocar();
   }
   botao.addEventListener('click', function () {
     video.muted = false;
     video.volume = 1;
+    video.loop = false;
     video.currentTime = 0;
+    pausadoPelaRolagem = false;
     botao.style.display = 'none';
-    var p = video.play(); if (p && p.catch) p.catch(function () {});
+    tocar();
   });
   video.addEventListener('volumechange', function () {
-    if (!video.muted) botao.style.display = 'none';
+    if (!video.muted) { video.loop = false; botao.style.display = 'none'; }
+  });
+  video.addEventListener('ended', function () {
+    pausadoPelaRolagem = false;
+    botao.textContent = '▶ Assistir de novo';
+    botao.style.display = '';
   });
 })();
 </script>
