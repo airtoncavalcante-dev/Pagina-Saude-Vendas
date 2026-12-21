@@ -346,46 +346,66 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:28px 18px 10px}
 })();
 </script>
 <script>
-/* Vídeo: autoplay sem som enquanto está na tela (legenda queimada).
-   Ao tocar para ouvir, volta ao início com som e NÃO repete no fim.
-   Se a visitante rolar e o vídeo sair da tela, pausa — com ou sem som —
-   para não atrapalhar a leitura; ao voltar, continua de onde parou. */
+/* Vídeo sempre em loop enquanto estiver visível.
+   Tenta começar já com som; se o navegador bloquear (regra do Chrome/iPhone),
+   cai para autoplay sem som com botão "Toque para ouvir".
+   Ao sair da tela na rolagem, pausa com ou sem som; ao voltar, continua. */
 (function () {
   'use strict';
   var video = document.getElementById('video-guia');
   var botao = document.getElementById('video-som');
   if (!video || !botao) return;
+  video.loop = true;
   var pausadoPelaRolagem = false;
-  function tocar() { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+  var tentouSomAutomatico = false;
+  function tocar() { var p = video.play(); if (p && p.catch) p.catch(function () {}); return p; }
+  function tocarSemSom() {
+    video.muted = true;
+    botao.textContent = '🔊 Toque para ouvir';
+    botao.style.display = '';
+    tocar();
+  }
+  function tentarComSom() {
+    if (tentouSomAutomatico) { if (video.muted) tocarSemSom(); else tocar(); return; }
+    tentouSomAutomatico = true;
+    video.muted = false;
+    video.volume = 1;
+    var p = video.play();
+    if (p && p.then) {
+      p.then(function () { botao.style.display = 'none'; })
+       .catch(function () { tocarSemSom(); });
+    } else if (video.paused) {
+      tocarSemSom();
+    } else {
+      botao.style.display = 'none';
+    }
+  }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
       if (es[0].isIntersecting) {
-        if (video.muted && !video.ended) tocar();
-        else if (pausadoPelaRolagem && !video.ended) { pausadoPelaRolagem = false; tocar(); }
+        if (pausadoPelaRolagem) { pausadoPelaRolagem = false; tocar(); }
+        else if (video.paused) tentarComSom();
       } else if (!video.paused) {
         pausadoPelaRolagem = true;
         video.pause();
       }
     }, { threshold: 0.35 }).observe(video);
-  } else if (video.muted) {
-    tocar();
+  } else {
+    tentarComSom();
   }
   botao.addEventListener('click', function () {
     video.muted = false;
     video.volume = 1;
-    video.loop = false;
+    video.loop = true;
     video.currentTime = 0;
     pausadoPelaRolagem = false;
     botao.style.display = 'none';
     tocar();
   });
   video.addEventListener('volumechange', function () {
-    if (!video.muted) { video.loop = false; botao.style.display = 'none'; }
-  });
-  video.addEventListener('ended', function () {
-    pausadoPelaRolagem = false;
-    botao.textContent = '▶ Assistir de novo';
-    botao.style.display = '';
+    video.loop = true;
+    if (!video.muted) botao.style.display = 'none';
+    else { botao.textContent = '🔊 Toque para ouvir'; botao.style.display = ''; }
   });
 })();
 </script>
